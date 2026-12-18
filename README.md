@@ -4,6 +4,12 @@ A [Claude Code](https://claude.com/claude-code) skill for trying new app ideas s
 app looks or behaves becomes an on/off switch in a lab copy of the app. You try it, mark it **Keep**, **Change**,
 **Drop** or **Save for later**, and only what you keep ships.
 
+It comes with a **lab card** that sits in the corner of your app while you try ideas. Step through the ideas with
+‹ Back and Next ›. Each one shows what changed, your idea in your words, what it is, where it is, steps to try it,
+and pros and cons. Mark it **Keep / Change / Drop / Save for later**, add a note, and flip it on or off. Ideas you
+kept, and ones Claude is still changing, wait in their own line so nothing gets lost. Hold the **`** key to compare
+with the app as it is today.
+
 What it does for you:
 - **Nothing slips through the cracks.** An idea you haven't settled stays in the lab until you say no.
 - **No long lists.** Claude asks about one idea at a time, at most 3 a day ("Today's 3").
@@ -27,10 +33,22 @@ To use it in only one project, copy it to that project's `.claude/skills/` folde
 ## Use
 
 In a Claude Code chat inside your app's folder, say **"set up a look lab"**. Claude makes a lab branch, an ideas
-list and a marks file, and writes where they are in your `CLAUDE.md`. After that:
+list and a marks file, adds the lab card to your app (on the lab branch only), and writes how to open the lab in
+your `CLAUDE.md`.
+
+To open the lab, run the small helper in your app's folder, then start your app as usual:
+
+```bash
+node ~/.claude/skills/look-lab/lab/lab-server.mjs
+```
+
+The helper only runs on your own computer. It shows the card and saves your marks to `lab/marks.json`, so Claude
+can read them. The card works with any web app (React, Vue, Svelte, plain HTML…).
+
+After that:
 
 - Bring an idea ("put it in the lab: bigger buttons on phones").
-- Try the switches, then say **"I did the lab"** with your marks and notes.
+- Go through the card, mark each idea, then tell Claude **"I did the lab"**.
 - Say **"my 3"** to go through what needs you, one at a time.
 - Say **"ship what we kept"** when you want an update.
 

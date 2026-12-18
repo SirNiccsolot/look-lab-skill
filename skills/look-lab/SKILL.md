@@ -21,41 +21,85 @@ Read `CLAUDE.md` first. If the project has no lab yet, set one up and write down
 | History | `docs/look-lab.md`, one section per round |
 | Review queue | `docs/review-queue.md`, one line per idea that needs the owner |
 | What's unsettled | `node <this skill>/scripts/unresolved.mjs` (run in the project folder) |
+| Lab card | `<this skill>/lab/lab-card.js`, served by `<this skill>/lab/lab-server.mjs` |
+
+### The lab card (what the owner uses)
+
+The card sits bottom left on every page of the app while the lab runs. It steps through the ideas that need their
+review one at a time with **‹ Back** and **Next ›**, and shows for each: what changed, their idea in their words,
+what it is, when they'd use it, where it is, steps to try it, pros and cons, a **Show me** button, an On/Off switch,
+and **Keep / Change / Drop / Save for later** with a note box (Change opens it). Below the arrows: "N saved for later"
+and "N kept or being worked on", which open the **All ideas** list (To review, Kept or being worked on, and other
+lists, each with switches and Bring back). Holding the **`** key or the Compare button shows the app with every idea off.
+
+Set it up once per project:
+1. Start the helper in the project folder, in the background:
+   `node <this skill>/lab/lab-server.mjs` (port 4400; pass another port as the first argument). It serves the card,
+   reads `lab/ideas.json` and saves every mark to `lab/marks.json` the moment it's clicked.
+2. Add one line to the app's page **on the lab branch only**, before `</body>`:
+   `<script src="http://127.0.0.1:4400/lab-card.js"></script>`. Find where the app's HTML lives (`index.html`, a layout
+   template, `_document`, etc.). This line must never reach the shipping branch.
+3. Tell the owner how to open the lab: start the helper and the app (offer a double-click file that starts both),
+   then open the app. Write that in `CLAUDE.md`.
 
 If the project already has its own ideas or marks files, use those and tell the script where they are
 (`node unresolved.mjs <ideas.json> <marks.json>`), or adapt the script.
 
 ### Ideas file
+Every field the card shows comes from here. Write every text for the owner: short, plain, in their words where
+possible.
 ```json
 {
   "round": 3,
   "shipped": ["calm-colors"],
   "ideas": [
     { "id": "calm-colors", "title": "Softer colors", "round": 1 },
-    { "id": "big-buttons", "title": "Bigger buttons on phones", "round": 2, "vkey": "big-buttons@3",
-      "changed": "You said: \"good, but only on the home page\"" },
-    { "id": "side-menu-a", "title": "Side menu, icons only", "round": 3, "group": "side-menu" },
+    {
+      "id": "big-buttons", "title": "Bigger buttons on phones", "round": 3, "area": "Home", "kind": "Change",
+      "vkey": "big-buttons@3",
+      "now": "Only on the home page now, as you asked.",
+      "changed": "You said: \"good, but only on the home page\"",
+      "his": "Jan 4: \"the buttons are too small on my phone\"",
+      "what": "The main buttons are taller and easier to tap.",
+      "when": "Checking the app on your phone between classes.",
+      "where": "Home page, the row of buttons under the title.",
+      "go": "/",
+      "steps": ["Open Home on a narrow window", "Tap Add: it's easier to hit"],
+      "pros": ["Fewer missed taps"],
+      "cons": ["Less fits on the screen"]
+    },
+    { "id": "side-menu-a", "title": "Side menu, icons only", "round": 3, "group": "side-menu", "what": "…", "go": "/" },
     { "id": "old-idea", "title": "Something they said no to", "round": 1, "dropped": true }
   ]
 }
 ```
+- `title`, `what`, `where`, `go` (the page Show me opens) and `steps` for every idea. `when`, `pros` and `cons` for
+  every idea that isn't a tiny change; a big idea always gets them.
+- `now`: one plain line of what changed since their last mark (the card shows it first, under "What changed").
+  `changed`: their note quoted ("You said: …"). `his`: their original idea in their words, with when they said it.
+- `area` and `kind` are short labels the card shows ("Home", "New feature").
 - `shipped`: ideas that are in the real app. `dropped`: only the owner's No sets this.
 - `vkey`: the key the current version of an idea is marked under. A new version gets `<id>@<round>`, so an old mark
-  doesn't count for the new version.
-- `group`: alternatives to compare; only one in a group is on at a time.
+  doesn't count for the new version and the idea comes back to "To review".
+- `group`: alternatives to compare; only one in a group is on at a time. `with`: other ideas Show me turns on too.
 
 ### Marks file
 ```json
 { "marks": { "big-buttons@3": { "v": "change", "note": "only on the home page", "at": "2026-01-05T10:00:00Z" } } }
 ```
-`v` is `keep`, `change`, `drop` or `later`. The marks can come from a small card in the lab, a form, or the chat; keep
-them in this file either way.
+`v` is `keep`, `change`, `drop` or `later`. The card writes this file through the helper; marks from Today's 3 go in
+here too.
 
 ### Switches in code
-Gate every idea so that with its switch off the app behaves exactly as shipped: a helper like `ideaOn('id')` in code,
-a class like `:root.idea-<id>` in CSS, and the same check on the server if the idea touches it. Switches for pictures
-should be settable from the URL (for example `?labset=a,b,-c`), so you never flip switches in a tab the owner may be
-using.
+Gate every idea so that with its switch off the app behaves exactly as shipped. The card sets these for you:
+- CSS: `:root.idea-<id> .thing { … }`
+- JavaScript: `window.lab?.on('<id>')`, and listen for `window.addEventListener('lab:change', …)` to redraw when a
+  switch flips. In React, a small `useIdea(id)` hook that re-renders on `lab:change` keeps it tidy.
+- Server code: if an idea changes the server, read the switch from a request header or query param the page sends, and
+  keep it off by default.
+
+For pictures, never flip switches in a tab the owner may be using. Open a separate headless page with
+`?labhide&labset=<id>` (hides the card, turns just that idea on for that page).
 
 ## The rules (each one comes from something that went wrong)
 
@@ -96,7 +140,8 @@ using.
    registered. Anything that needs the owner goes on `docs/review-queue.md` for Today's 3, never a batch of questions.
 3. **Register ideas.** New ideas join the ideas file with `round` set. A changed idea gets a new `vkey` and `changed`
    with their words. An idea that already ships gets a **new id** for its change, never an edit of the shipped one.
-   Alternatives to compare share a `group`. Bump `round`.
+   Alternatives to compare share a `group`. Fill in what the card shows (`what`, `where`, `go`, `steps`, and `when`,
+   `pros`, `cons` for anything bigger than a tiny change). Bump `round`.
 4. **Gate the code** (see Switches in code).
 5. **Build.** Small rounds here. Big rounds: split by area into helper agents, each in its own git worktree with its own
    copy of the data and its own port, each editing only its own ideas. Merge each into the lab branch and re-run every
@@ -127,6 +172,7 @@ what's not done or not checked. Send the key pictures. If the server changed, te
 
 When kept ideas are ready, prepare a release and tell them in one line that an update is waiting; they decide when.
 1. Kept ideas join `shipped`; their switches become always-on (or the gates are removed). Update the app's docs.
+   The lab card's `<script>` line stays on the lab branch: check it isn't in what ships.
 2. Bring the shipping branch's latest changes into the lab branch first. Run the type check, tests and build.
 3. Get a code review of the change (another agent or a second model, read-only) and fix the real findings.
 4. **Glitch check** on a copy of their data, not the real thing: every page and state at the sizes they use, looking
